@@ -1,0 +1,33 @@
+services:
+  api:
+    build: .
+    command: uvicorn qualitypilot.api.main:app --host 0.0.0.0 --port 8000
+    ports:
+      - "8000:8000"
+    environment:
+      DATABASE_URL: sqlite:////var/lib/qualitypilot/qualitypilot.db
+      UPLOAD_DIR: /app/uploads
+      DEFAULT_REFERENCE_IMAGE: /app/data/samples/reference_component.png
+    volumes:
+      - qualitypilot-data:/app/uploads
+      - qualitypilot-db:/var/lib/qualitypilot
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/health')"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+
+  dashboard:
+    build: .
+    command: streamlit run dashboard/app.py --server.address 0.0.0.0 --server.port 8501
+    ports:
+      - "8501:8501"
+    environment:
+      QUALITYPILOT_API_URL: http://api:8000
+    depends_on:
+      api:
+        condition: service_healthy
+
+volumes:
+  qualitypilot-data:
+  qualitypilot-db:
